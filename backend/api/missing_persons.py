@@ -19,7 +19,7 @@ DB = Annotated[Session, Depends(get_db)]
 
 @router.get("", response_model=list[MissingPersonOut])
 def search_missing_persons(
-    _: CurrentUser,
+    user: CurrentUser,
     db: DB,
     q: Annotated[str | None, Query(max_length=128)] = None,
     status_filter: Annotated[MissingStatus | None, Query(alias="status")] = None,
@@ -34,7 +34,18 @@ def search_missing_persons(
         stmt = stmt.where(or_(*conditions))
     if status_filter:
         stmt = stmt.where(MissingPerson.status == status_filter)
-    return list(db.scalars(stmt))
+    people = list(db.scalars(stmt))
+    if user.role == "viewer":  # family contact numbers are visible only to staff who act on them
+        return [
+            MissingPersonOut.model_validate(p).model_copy(update={"contact_phone": _mask(p.contact_phone)})
+            for p in people
+        ]
+    return people
+
+
+def _mask(phone: str) -> str:
+    digits = [c for c in phone if c.isdigit()]
+    return "•••••" + "".join(digits[-3:]) if len(digits) > 3 else "•••"
 
 
 @router.post("", response_model=MissingPersonOut, status_code=status.HTTP_201_CREATED)

@@ -5,19 +5,42 @@ from backend.services.routing import NoRouteError, Road, SectorState, compute_ro
 
 
 @pytest.mark.parametrize(
-    ("occupancy", "fever", "expected"),
+    ("kwargs", "expected"),
     [
-        (90.0, 0, risk.RED_ALERT),
-        (90.0, 99, risk.RED_ALERT),  # crowd risk outranks bio risk
-        (50.0, 26, risk.PURPLE_BIO_ALERT),
-        (70.0, 26, risk.PURPLE_BIO_ALERT),
-        (70.0, 25, risk.AMBER_WARNING),
-        (85.0, 0, risk.AMBER_WARNING),  # threshold is strictly greater-than
-        (65.0, 0, risk.GREEN_SAFE),
+        ({"density": 4.0}, risk.RED_ALERT),  # crush-risk density
+        ({"density": 4.5, "fever_cases": 99, "current_crowd": 1000}, risk.RED_ALERT),  # crowd outranks bio
+        ({"density": 2.5}, risk.AMBER_WARNING),
+        ({"density": 1.0}, risk.GREEN_SAFE),
+        ({"occupancy": 90.0}, risk.RED_ALERT),  # no surveyed area: fall back to capacity
+        ({"occupancy": 70.0}, risk.AMBER_WARNING),
+        ({"density": 1.0, "fever_cases": 30, "current_crowd": 3000}, risk.PURPLE_BIO_ALERT),  # 10 per 1,000
+        ({"density": 1.0, "fever_cases": 30, "current_crowd": 8000}, risk.GREEN_SAFE),  # 3.75 per 1,000
+        ({"density": 1.0, "fever_cases": 8, "current_crowd": 400}, risk.GREEN_SAFE),  # below minimum count
+        ({"density": 1.0, "fever_cases": 40, "current_crowd": 500, "is_hospital": True}, risk.GREEN_SAFE),
     ],
 )
-def test_classify(occupancy, fever, expected):
-    assert risk.classify(occupancy, fever) == expected
+def test_classify(kwargs, expected):
+    occupancy = kwargs.pop("occupancy", 50.0)
+    fever = kwargs.pop("fever_cases", 0)
+    assert risk.classify(occupancy, fever, **kwargs) == expected
+
+
+def test_forecast_rising_crowd():
+    from backend.services.forecast import forecast_from_points
+
+    # 100 m2 area, +20 people/min, 200 people now -> critical (400) in 10 minutes
+    points = [(0, 120.0), (1, 140.0), (2, 160.0), (3, 180.0), (4, 200.0)]
+    fc = forecast_from_points(points, 200, 100.0)
+    assert fc.inflow_per_min == 20.0
+    assert fc.minutes_to_critical == 10.0
+    assert fc.predicted_density_per_m2 == 5.0
+
+
+def test_forecast_flat_or_falling_has_no_eta():
+    from backend.services.forecast import forecast_from_points
+
+    assert forecast_from_points([(0, 200.0), (1, 190.0), (2, 180.0)], 180, 100.0).minutes_to_critical is None
+    assert forecast_from_points([(0, 200.0), (1, 201.0)], 201, 100.0).inflow_per_min is None  # too few points
 
 
 def test_occupancy_handles_zero_capacity():
@@ -35,7 +58,7 @@ ROADS = [
 
 
 def _states(**occ):
-    return {sid: SectorState(o, risk.classify(o, 0)) for sid, o in occ.items()}
+    return {sid: SectorState(o, risk.classify(o, 0)) for sid, o in occ.items()}  # capacity-based fallback
 
 
 def test_route_takes_direct_road_when_clear():

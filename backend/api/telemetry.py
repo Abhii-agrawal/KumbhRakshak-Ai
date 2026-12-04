@@ -11,6 +11,7 @@ from ..db import get_db
 from ..models import Sector, SectorReading, utcnow
 from ..schemas import SectorReadingBatch, SectorReadingOut
 from ..security import CurrentUser, Operator
+from ..services.alerts import evaluate_alerts
 from ..services.telemetry import apply_reading, as_utc, build_snapshot
 
 router = APIRouter(tags=["telemetry"])
@@ -61,5 +62,7 @@ def ingest_readings(body: SectorReadingBatch, _: Operator, db: DB) -> dict:
             source="sensor",
             recorded_at=r.recorded_at,
         )
+    db.flush()
+    evaluate_alerts(db)
     db.commit()
     return {"accepted": len(body.readings)}

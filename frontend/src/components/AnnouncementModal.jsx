@@ -97,7 +97,7 @@ export const AnnouncementModal = ({ isOpen, onClose }) => {
           </div>
           <div>
             <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-              <span>AI Multi-Language Public Megaphone (Bhashini Engine)</span>
+              <span>Multilingual Announcement Console (browser speech; PA integration pending)</span>
               <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-full font-mono">
                 INDIAN HINDI TTS
               </span>

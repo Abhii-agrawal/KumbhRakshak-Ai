@@ -178,3 +178,28 @@ class MissingPersonOut(ORMModel):
     current_location: str
     created_at: datetime
     updated_at: datetime
+
+
+# ---------------------------------------------------------------- alerts & roads
+class AlertOut(ORMModel):
+    id: int
+    sector_id: str
+    kind: str
+    severity: str
+    message: str
+    created_at: datetime
+    acknowledged_at: datetime | None
+    resolved_at: datetime | None
+
+
+class RoadOut(ORMModel):
+    id: int
+    sector_a: str
+    sector_b: str
+    distance_km: float
+    base_minutes: float
+    is_open: bool
+
+
+class RoadUpdate(BaseModel):
+    is_open: bool

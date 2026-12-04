@@ -101,17 +101,14 @@ def test_telemetry_shape_and_rules(client, viewer_headers):
     summary = data["summary"]
     assert summary["total_crowd"] == sum(s["current_crowd"] for s in data["sectors"])
     for s in data["sectors"]:
-        occ, fever = s["occupancy_pct"], s["fever_cases"]
+        assert s["density_per_m2"] == round(s["current_crowd"] / s["area_m2"], 2)
+        dens = s["density_per_m2"]
+        bio = not s["is_hospital"] and s["fever_cases"] >= 10 and s["fever_rate_per_1000"] > 5
         expected = (
-            "RED_ALERT"
-            if occ > 85
-            else "PURPLE_BIO_ALERT"
-            if fever > 25
-            else "AMBER_WARNING"
-            if occ > 65
-            else "GREEN_SAFE"
+            "RED_ALERT" if dens >= 4 else "PURPLE_BIO_ALERT" if bio else "AMBER_WARNING" if dens >= 2 else "GREEN_SAFE"
         )
         assert s["risk_status"] == expected, s
+        assert "minutes_to_critical" in s and "inflow_per_min" in s
 
 
 def test_telemetry_read_is_stable(client, viewer_headers):
@@ -121,15 +118,15 @@ def test_telemetry_read_is_stable(client, viewer_headers):
 
 
 def test_ingest_updates_state_and_history(client, operator_headers):
-    set_sector(client, operator_headers, "SEC_06", crowd=3800)  # capacity 4000 -> 95%
+    set_sector(client, operator_headers, "SEC_06", crowd=4100)  # 1,000 m2 -> 4.1 persons/m2
     sectors = {
         s["sector_id"]: s for s in client.get("/api/kumbh-live-telemetry", headers=operator_headers).json()["sectors"]
     }
-    assert sectors["SEC_06"]["occupancy_pct"] == 95.0
+    assert sectors["SEC_06"]["density_per_m2"] == 4.1
     assert sectors["SEC_06"]["risk_status"] == "RED_ALERT"
 
     history = client.get("/api/sectors/SEC_06/readings?minutes=5", headers=operator_headers).json()
-    assert history[-1]["current_crowd"] == 3800
+    assert history[-1]["current_crowd"] == 4100
     assert history[-1]["source"] == "sensor"
 
 
@@ -284,3 +281,105 @@ def test_missing_person_flow(client, operator_headers, viewer_headers):
 
     res = client.post("/api/missing-persons", json={"name": "X", "contact_phone": "call me"}, headers=operator_headers)
     assert res.status_code == 422
+
+
+# ----------------------------------------------------------------- alerts, roads, privacy
+def _open_alerts(client, headers):
+    return client.get("/api/alerts", headers=headers).json()
+
+
+def test_critical_alert_raised_acknowledged_and_resolved(client, operator_headers, viewer_headers):
+    set_sector(client, operator_headers, "SEC_04", crowd=50000)  # 12,000 m2 -> 4.17/m2
+    alert = next(
+        a for a in _open_alerts(client, viewer_headers) if a["sector_id"] == "SEC_04" and a["kind"] == "CROWD_CRITICAL"
+    )
+    assert alert["severity"] == "critical" and alert["acknowledged_at"] is None
+
+    assert client.post(f"/api/alerts/{alert['id']}/acknowledge", headers=viewer_headers).status_code == 403
+    res = client.post(f"/api/alerts/{alert['id']}/acknowledge", headers=operator_headers)
+    assert res.json()["acknowledged_at"] is not None
+
+    set_sector(client, operator_headers, "SEC_04", crowd=47000)  # 3.9/m2: above clearing level, stays open
+    assert any(a["id"] == alert["id"] for a in _open_alerts(client, viewer_headers))
+    set_sector(client, operator_headers, "SEC_04", crowd=3000)
+    assert not any(a["id"] == alert["id"] for a in _open_alerts(client, viewer_headers))
+
+
+def test_early_warning_from_rising_trend(client, operator_headers, viewer_headers):
+    # SEC_02: 250 m2, critical at 1,000 people. +60 every 36 s = 100/min, at 500 now -> about 5 minutes to critical.
+    from backend.db import SessionLocal
+    from backend.models import SectorReading
+
+    with SessionLocal() as db:  # isolate the trend from readings written by earlier tests
+        db.query(SectorReading).filter(SectorReading.sector_id == "SEC_02").delete()
+        db.commit()
+    now = datetime.now(UTC)
+    readings = [
+        {
+            "sector_id": "SEC_02",
+            "current_crowd": 260 + 60 * i,
+            "fever_cases": 0,
+            "dehydration_cases": 0,
+            "water_bod_mg_l": 2.0,
+            "recorded_at": (now - timedelta(minutes=(4 - i) * 0.6)).isoformat(),
+        }
+        for i in range(5)
+    ]
+    assert client.post("/api/sector-readings", json={"readings": readings}, headers=operator_headers).status_code == 202
+    sector = next(
+        s
+        for s in client.get("/api/kumbh-live-telemetry", headers=viewer_headers).json()["sectors"]
+        if s["sector_id"] == "SEC_02"
+    )
+    assert sector["risk_status"] != "RED_ALERT"
+    assert sector["inflow_per_min"] == pytest.approx(100, abs=1)
+    assert sector["minutes_to_critical"] == pytest.approx(5.0, abs=0.5)
+    assert any(
+        a["sector_id"] == "SEC_02" and a["kind"] == "CROWD_EARLY_WARNING" for a in _open_alerts(client, viewer_headers)
+    )
+
+
+def test_bio_alert_uses_rate_and_skips_hospital(client, operator_headers, viewer_headers):
+    set_sector(client, operator_headers, "SEC_03", crowd=2000, fever=40)  # 20 per 1,000
+    set_sector(client, operator_headers, "SEC_05", crowd=500, fever=60)  # hospital: expected
+    kinds = {(a["sector_id"], a["kind"]) for a in _open_alerts(client, viewer_headers)}
+    assert ("SEC_03", "BIO_CLUSTER") in kinds
+    assert ("SEC_05", "BIO_CLUSTER") not in kinds
+
+
+def test_closed_road_changes_route(client, operator_headers):
+    for sid, crowd in [("SEC_01", 500), ("SEC_02", 100), ("SEC_03", 500), ("SEC_05", 100), ("SEC_06", 500)]:
+        set_sector(client, operator_headers, sid, crowd=crowd)
+    roads = client.get("/api/roads", headers=operator_headers).json()
+    direct = next(r for r in roads if {r["sector_a"], r["sector_b"]} == {"SEC_01", "SEC_05"})
+    assert client.post(
+        "/api/dispatch-ambulance", json={"incident_sector_id": "SEC_01"}, headers=operator_headers
+    ).json()["green_corridor_path"] == ["SEC_01", "SEC_05"]
+
+    res = client.patch(f"/api/roads/{direct['id']}", json={"is_open": False}, headers=operator_headers)
+    assert res.json()["is_open"] is False
+    path = client.post(
+        "/api/dispatch-ambulance", json={"incident_sector_id": "SEC_01"}, headers=operator_headers
+    ).json()["green_corridor_path"]
+    assert path[0] == "SEC_01" and path[-1] == "SEC_05" and len(path) == 3
+    client.patch(f"/api/roads/{direct['id']}", json={"is_open": True}, headers=operator_headers)
+
+
+def test_viewers_see_masked_phone_numbers(client, operator_headers, viewer_headers):
+    client.post(
+        "/api/missing-persons", json={"name": "Mask Test", "contact_phone": "+91 98765 43210"}, headers=operator_headers
+    )
+    as_viewer = client.get("/api/missing-persons?q=Mask Test", headers=viewer_headers).json()[0]
+    as_operator = client.get("/api/missing-persons?q=Mask Test", headers=operator_headers).json()[0]
+    assert as_viewer["contact_phone"] == "•••••210"
+    assert as_operator["contact_phone"] == "+91 98765 43210"
+
+
+def test_timestamps_are_utc_aware(client, operator_headers):
+    res = client.post(
+        "/api/incidents", json={"sector_id": "SEC_01", "type": "other", "severity": "low"}, headers=operator_headers
+    )
+    created = res.json()["created_at"]
+    assert created.endswith("Z") or created.endswith("+00:00"), created
+    listed = client.get("/api/incidents", headers=operator_headers).json()[0]["created_at"]
+    assert listed.endswith("Z") or listed.endswith("+00:00"), listed

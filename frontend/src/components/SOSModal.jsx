@@ -102,7 +102,10 @@ export const SOSModal = ({
                     {sec.sector_name}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-1">
-                    Density: <span className="font-mono font-bold text-slate-200">{sec.occupancy_pct}%</span>
+                    Density:{' '}
+                    <span className="font-mono font-bold text-slate-200">
+                      {sec.density_per_m2 != null ? `${sec.density_per_m2}/m²` : `${sec.occupancy_pct}%`}
+                    </span>
                   </div>
                 </button>
               ))}
@@ -120,7 +123,7 @@ export const SOSModal = ({
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Computing AI Green Corridor...</span>
+                <span>Computing green corridor...</span>
               </>
             ) : (
               <>

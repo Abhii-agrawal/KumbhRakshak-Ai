@@ -32,14 +32,14 @@ export const AnalyticsView = ({ summary = {}, sectors = [] }) => {
               Predictive Crowd Dynamics &amp; Stampede Risk Analytics
             </h2>
             <p className="text-xs text-cyan-200/80">
-              AI-driven inflow velocity curves, bottleneck simulations, and real-time Triveni Sangam capacity telemetry
+              Sector inflow, capacity utilisation and congestion figures from the live telemetry feed
             </p>
           </div>
         </div>
 
         <div className="flex items-center space-x-3">
           <div className="bg-slate-900/90 border border-slate-700/80 px-3.5 py-2 rounded-xl text-xs font-mono text-cyan-300">
-            Prediction Engine: <strong>YOLOv8 + NetworkX</strong>
+            Routing: <strong>Dijkstra (NetworkX)</strong> · Forecast: <strong>linear trend</strong>
           </div>
         </div>
       </div>

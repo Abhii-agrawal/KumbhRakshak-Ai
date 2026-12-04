@@ -51,7 +51,7 @@ export const ActionToolbar = ({
     },
     {
       id: 'announcement',
-      title: 'AI Announcement',
+      title: 'Announcement',
       subtitle: 'Multi-language broadcast',
       icon: (
         <div className="w-10 h-10 rounded-xl bg-purple-950/40 border border-purple-500/40 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform shadow-md shadow-purple-600/20">

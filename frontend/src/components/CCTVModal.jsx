@@ -39,11 +39,11 @@ export const CCTVModal = ({ camera, isOpen, onClose, onTriggerSOS }) => {
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <span>{camera.label}</span>
                 <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-mono">
-                  LIVE 1080P HD
+                  DEMO · NO CAMERA CONNECTED
                 </span>
               </h3>
               <p className="text-[11px] text-slate-400">
-                AI Spatial Clustering &amp; Radial Gathering Stream • 30 FPS • Low Latency
+                Illustration of the planned camera analytics view. Overlays are simulated, not computed.
               </p>
             </div>
           </div>
@@ -92,7 +92,7 @@ export const CCTVModal = ({ camera, isOpen, onClose, onTriggerSOS }) => {
             <div className="relative z-10 flex items-center justify-center">
               <div className="w-56 h-28 border-2 border-dashed border-cyan-400/80 rounded-xl bg-cyan-500/5 flex flex-col items-center justify-center text-center p-2 shadow-lg shadow-cyan-500/10">
                 <span className="text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded border border-cyan-500/40 mb-1">
-                  YOLOv8 DETECTED: {headcount} PERSONS
+                  SIMULATED COUNT: {headcount}
                 </span>
                 <span className="text-[11px] text-slate-300 font-medium">
                   Flow Direction: Unidirectional (Ghat Bound)

@@ -14,6 +14,7 @@ import { HealthAlertsView } from './components/HealthAlertsView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ResourcesView } from './components/ResourcesView';
 import { LoginScreen } from './components/LoginScreen';
+import { AlertsBar } from './components/AlertsBar';
 import { api, canOperate, clearSession, loadSession, onUnauthorized } from './lib/api';
 
 const POLL_INTERVAL_MS = 3000;
@@ -166,6 +167,8 @@ const CommandCenter = ({ user, onLogout }) => {
 
         {telemetry && activeTab === 'live-map' && (
           <>
+            <AlertsBar canAcknowledge={operator} onDispatch={handleOpenSOS} />
+
             {/* Leaflet Satellite Map with all overlays */}
             <div className="w-full flex-1 min-h-[580px] lg:min-h-[620px]">
               <GISMap

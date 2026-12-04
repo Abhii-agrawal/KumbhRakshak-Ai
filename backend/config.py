@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     simulation_enabled: bool = True
     simulation_interval_seconds: float = 3.0
     reading_retention_hours: int = 24
+    closed_case_retention_days: int = 30  # reunited missing-person reports are deleted after this
 
     seed_csv: Path = BACKEND_DIR / "kumbh_data.csv"
 

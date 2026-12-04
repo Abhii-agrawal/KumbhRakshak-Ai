@@ -12,19 +12,22 @@ import asyncio
 import logging
 import random
 import time
+from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from ..config import get_settings
 from ..db import SessionLocal
-from ..models import Sector
-from .telemetry import apply_reading, prune_readings
+from ..models import Sector, SectorReading, utcnow
+from .alerts import evaluate_alerts
+from .telemetry import apply_reading, prune_closed_cases, prune_readings
 
 logger = logging.getLogger("kumbhrakshak.simulator")
 
 PRUNE_EVERY_SECONDS = 600
 
 
+SENSOR_PRIORITY_SECONDS = 30  # a sector with a recent real sensor reading is not simulated
 REVERSION = 0.05  # fraction of the gap to baseline closed each tick
 
 # Per-sector values captured on the first tick; the random walk is pulled back toward them
@@ -39,7 +42,18 @@ def _step(rng, current: float, baseline: float, noise: float) -> float:
 def simulate_tick(rng: random.Random | None = None) -> None:
     rng = rng or random
     with SessionLocal() as db:
+        recent = utcnow() - timedelta(seconds=SENSOR_PRIORITY_SECONDS)
+        sensor_fed = set(
+            db.scalars(
+                select(SectorReading.sector_id)
+                .where(SectorReading.source == "sensor", SectorReading.recorded_at >= recent)
+                .group_by(SectorReading.sector_id)
+                .having(func.count() > 0)
+            )
+        )
         for sector in db.scalars(select(Sector)).all():
+            if sector.id in sensor_fed:
+                continue
             base = _baselines.setdefault(
                 sector.id,
                 (sector.current_crowd, sector.fever_cases, sector.dehydration_cases, sector.water_bod_mg_l),
@@ -55,13 +69,18 @@ def simulate_tick(rng: random.Random | None = None) -> None:
                 water_bod_mg_l=max(1.4, min(4.8, _step(rng, sector.water_bod_mg_l, base[3], 0.07))),
                 source="simulator",
             )
+        db.flush()
+        evaluate_alerts(db)
         db.commit()
 
 
 def prune() -> None:
     with SessionLocal() as db:
         removed = prune_readings(db, get_settings().reading_retention_hours)
+        cases = prune_closed_cases(db, get_settings().closed_case_retention_days)
         db.commit()
+    if cases:
+        logger.info("Deleted %d reunited missing-person reports past retention", cases)
     if removed:
         logger.info("Pruned %d old sector readings", removed)
 

@@ -5,7 +5,8 @@ from backend.models import Sector, SectorReading
 from backend.services import simulator
 
 
-def test_simulator_stays_near_baseline(client):
+def test_simulator_stays_near_baseline(client, monkeypatch):
+    monkeypatch.setattr(simulator, "SENSOR_PRIORITY_SECONDS", 0)  # earlier tests sent sensor readings
     simulator._baselines.clear()
     with SessionLocal() as db:
         start = {s.id: (s.current_crowd, s.fever_cases) for s in db.query(Sector)}
@@ -23,3 +24,12 @@ def test_simulator_stays_near_baseline(client):
             assert 1.4 <= s.water_bod_mg_l <= 4.8
         assert db.query(SectorReading).count() == readings_before + 2000 * len(start)
         assert db.query(SectorReading).order_by(SectorReading.id.desc()).first().source == "simulator"
+
+
+def test_simulator_skips_sectors_with_live_sensor_data(client, operator_headers):
+    from .conftest import set_sector
+
+    set_sector(client, operator_headers, "SEC_04", crowd=4321)
+    simulator.simulate_tick(random.Random(1))
+    with SessionLocal() as db:
+        assert db.get(Sector, "SEC_04").current_crowd == 4321

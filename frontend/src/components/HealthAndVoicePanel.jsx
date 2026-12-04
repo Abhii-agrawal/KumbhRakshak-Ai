@@ -133,7 +133,7 @@ export const HealthAndVoicePanel = ({ telemetrySummary = {}, sectors = [] }) => 
               <span>🩺 KumbhRakshak Bio-Surveillance &amp; Health Command</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Live Triveni Sangam Public Health Monitoring, Water Safety &amp; AI Multilingual Megaphone
+              Public health monitoring, water quality and multilingual announcements
             </p>
           </div>
         </div>
@@ -263,7 +263,7 @@ export const HealthAndVoicePanel = ({ telemetrySummary = {}, sectors = [] }) => 
             </div>
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>AI Public Megaphone Broadcast (Bhashini Voice Engine)</span>
+                <span>Multilingual Announcements (browser speech; PA integration pending)</span>
                 {currentlySpeaking && (
                   <span className="inline-flex items-center gap-1 text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full border border-rose-500/40 animate-pulse font-mono">
                     <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>

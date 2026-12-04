@@ -45,7 +45,7 @@ def edge_penalty(a: SectorState | None, b: SectorState | None) -> float:
     states = [s for s in (a, b) if s is not None]
     if any(risk.is_red(s.occupancy_pct, s.risk_status) for s in states):
         return RED_ZONE_PENALTY_MIN
-    if any(s.occupancy_pct > risk.AMBER_OCCUPANCY_PCT for s in states):
+    if any(s.risk_status == risk.AMBER_WARNING for s in states):
         return AMBER_ZONE_PENALTY_MIN
     return 0.0
 

@@ -221,7 +221,7 @@ const createSectorBadgeIcon = (name, density, color) => {
         </div>
         <div style="display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 800; color: ${color}; margin-top: 1px;">
           <span style="font-size: 10px;">👥</span>
-          <span>${density}%</span>
+          <span>${density}</span>
         </div>
       </div>
     `,
@@ -387,16 +387,16 @@ export const GISMap = ({
     return Object.values(SECTOR_POLYGONS).map((poly) => {
       const match = sectors.find((s) => s.sector_id === poly.id);
       const density = match ? match.occupancy_pct : 0;
-      let color = '#10B981';
-      let fillColor = 'rgba(16, 185, 129, 0.40)';
-
-      if (density > 85) {
-        color = '#EF4444';
-        fillColor = 'rgba(239, 68, 68, 0.42)';
-      } else if (density > 65) {
-        color = '#F59E0B';
-        fillColor = 'rgba(245, 158, 11, 0.42)';
-      }
+      const status = match?.risk_status || 'GREEN_SAFE';
+      const STATUS_COLORS = {
+        RED_ALERT: ['#EF4444', 'rgba(239, 68, 68, 0.42)'],
+        AMBER_WARNING: ['#F59E0B', 'rgba(245, 158, 11, 0.42)'],
+        PURPLE_BIO_ALERT: ['#A855F7', 'rgba(168, 85, 247, 0.40)'],
+        GREEN_SAFE: ['#10B981', 'rgba(16, 185, 129, 0.40)'],
+      };
+      // An early warning (projected to hit critical density soon) shows amber even if currently green
+      const early = status !== 'RED_ALERT' && match?.minutes_to_critical != null && match.minutes_to_critical <= 15;
+      const [color, fillColor] = STATUS_COLORS[early && status === 'GREEN_SAFE' ? 'AMBER_WARNING' : status] || STATUS_COLORS.GREEN_SAFE;
 
       return {
         ...poly,
@@ -408,7 +408,10 @@ export const GISMap = ({
         max_capacity: match?.max_capacity ?? 0,
         fever_cases: match?.fever_cases ?? 0,
         water_bod: match?.water_bod_mg_l ?? 0,
-        risk_status: match?.risk_status || (density > 85 ? 'RED_ALERT' : density > 65 ? 'AMBER_WARNING' : 'GREEN_SAFE'),
+        risk_status: status,
+        density_per_m2: match?.density_per_m2 ?? null,
+        minutes_to_critical: match?.minutes_to_critical ?? null,
+        badge: match?.density_per_m2 != null ? `${match.density_per_m2}/m²` : `${density}%`,
       };
     });
   }, [sectors]);
@@ -630,7 +633,7 @@ export const GISMap = ({
                     fillColor: sec.fillColor,
                     fillOpacity: layers.crowdDensity !== false ? 0.42 : 0.15,
                     weight: 2,
-                    dashArray: sec.density > 85 ? '4, 4' : undefined,
+                    dashArray: sec.risk_status === 'RED_ALERT' ? '4, 4' : undefined,
                   }}
                   eventHandlers={{
                     click: () => onSelectSector && onSelectSector(sec),
@@ -642,7 +645,7 @@ export const GISMap = ({
               {layers.crowdDensity !== false && (
                 <Marker
                   position={sec.center}
-                  icon={createSectorBadgeIcon(sec.name, sec.density, sec.color)}
+                  icon={createSectorBadgeIcon(sec.name, sec.badge, sec.color)}
                   eventHandlers={{
                     click: () => onSelectSector && onSelectSector(sec),
                   }}
@@ -655,9 +658,14 @@ export const GISMap = ({
                           <div className="font-bold text-sm text-white">{sec.full_name}</div>
                         </div>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: `${sec.color}25`, color: sec.color, border: `1px solid ${sec.color}50` }}>
-                          {sec.density}%
+                          {sec.badge}
                         </span>
                       </div>
+                      {sec.minutes_to_critical != null && sec.risk_status !== 'RED_ALERT' && (
+                        <div className="mb-2 text-[11px] font-bold text-amber-300">
+                          Projected critical density in ~{Math.round(sec.minutes_to_critical)} min
+                        </div>
+                      )}
 
                       <div className="text-xs space-y-1.5 text-slate-300">
                         <div className="flex justify-between">

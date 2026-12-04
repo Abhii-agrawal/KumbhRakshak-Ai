@@ -26,7 +26,7 @@ export const HealthAlertsView = ({ summary = {}, sectors = [] }) => {
               Triveni Sangam Public Health &amp; Bio-Surveillance Command
             </h2>
             <p className="text-xs text-purple-200/80">
-              Syndromic fever screening, Ganga water CPCB sensor telemetry, and AI megaphone broadcasts
+              Fever and dehydration surveillance, Ganga water BOD and multilingual announcements
             </p>
           </div>
         </div>

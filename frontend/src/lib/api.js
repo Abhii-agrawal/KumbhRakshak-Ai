@@ -118,6 +118,8 @@ export const api = {
       method: 'POST',
       body: { incident_sector_id: sectorId, ...(incidentId ? { incident_id: incidentId } : {}) },
     }),
+  alerts: () => request('/api/alerts'),
+  acknowledgeAlert: (id) => request(`/api/alerts/${id}/acknowledge`, { method: 'POST' }),
   searchMissingPersons: (q, status) => request(`/api/missing-persons${qs({ q, status })}`),
   reportMissingPerson: (payload) => request('/api/missing-persons', { method: 'POST', body: payload }),
   updateMissingPerson: (id, payload) => request(`/api/missing-persons/${id}`, { method: 'PATCH', body: payload }),

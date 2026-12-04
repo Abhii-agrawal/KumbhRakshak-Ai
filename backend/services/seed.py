@@ -35,8 +35,18 @@ DEFAULT_ROADS = [
 DEV_ADMIN_PASSWORD = "kumbh-dev-admin"  # noqa: S105 - development only; production requires KR_ADMIN_PASSWORD
 
 
+def _backfill_areas(db: Session, csv_path: Path) -> None:
+    """Fill in surveyed areas for sectors created before area was tracked."""
+    with csv_path.open(encoding="utf-8", newline="") as f:
+        areas = {r["sector_id"].strip(): r.get("area_m2") for r in csv.DictReader(f)}
+    for sector in db.scalars(select(Sector).where(Sector.area_m2.is_(None))):
+        if areas.get(sector.id):
+            sector.area_m2 = float(areas[sector.id])
+
+
 def seed_sectors(db: Session, csv_path: Path) -> int:
     if db.scalar(select(func.count()).select_from(Sector)):
+        _backfill_areas(db, csv_path)
         return 0
     added = 0
     with csv_path.open(encoding="utf-8", newline="") as f:
@@ -47,6 +57,7 @@ def seed_sectors(db: Session, csv_path: Path) -> int:
                 latitude=float(row["latitude"]),
                 longitude=float(row["longitude"]),
                 max_capacity=int(row["max_capacity"]),
+                area_m2=float(row["area_m2"]) if row.get("area_m2") else None,
                 is_hospital=row["sector_id"].strip() == HOSPITAL_SECTOR_ID,
             )
             db.add(sector)
