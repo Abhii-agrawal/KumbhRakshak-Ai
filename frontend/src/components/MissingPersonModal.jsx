@@ -255,7 +255,7 @@ export const MissingPersonModal = ({ isOpen, onClose, sectors = [], canEdit = fa
               </div>
               <div>
                 <label htmlFor="mp-phone" className="block text-slate-400 mb-1 font-semibold">Contact phone number</label>
-                <input id="mp-phone" type="tel" required pattern="[0-9+\-\s()]{6,32}" placeholder="+91-XXXXXXXXXX"
+                <input id="mp-phone" type="tel" required pattern="[0-9+\s\(\)\-]{6,32}" placeholder="+91-XXXXXXXXXX"
                   {...field('contact_phone')}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-200" />
               </div>

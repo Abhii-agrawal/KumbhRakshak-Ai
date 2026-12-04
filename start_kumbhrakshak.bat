@@ -1,29 +1,30 @@
 @echo off
-title 🔱 KumbhRakshak AI — Prayagraj Emergency Control Room
+title KumbhRakshak AI - Command Center (local)
 cd /d "%~dp0"
 
-echo =========================================================================
-echo   🔱 KumbhRakshak AI: Emergency Command & Disaster Mitigation System
-echo   Viksit Bharat Young Leaders Dialogue (VBYLD) - Hack for Social Cause
-echo =========================================================================
-echo.
-echo [1/2] Initializing FastAPI Microservice & AI Telemetry Engine...
-echo       - Dynamic Dijkstra Green Corridor Routing Active
-echo       - Computer Vision Radial Anomaly & Circle Formation Triage Active
-echo       - Prayagraj Sangam 6-Sector GIS Map Active
-echo.
-echo [2/2] Launching Command Center Dashboard at:
-echo       Local URL : http://localhost:8000
-echo       API Docs  : http://localhost:8000/docs
-echo =========================================================================
-echo.
-
-start "" "http://localhost:8000"
-
-if exist "venv\Scripts\python.exe" (
-    "venv\Scripts\python.exe" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-) else (
-    python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+if not exist "venv\Scripts\python.exe" (
+    echo [setup] Creating Python virtual environment...
+    python -m venv venv || goto :error
+    "venv\Scripts\python.exe" -m pip install -q -r requirements.txt || goto :error
 )
 
+if not exist "frontend\dist\index.html" (
+    echo [setup] Building dashboard...
+    pushd frontend
+    call npm ci --no-audit --no-fund || goto :error
+    call npm run build || goto :error
+    popd
+)
+
+echo.
+echo   Dashboard : http://localhost:8000
+echo   API docs  : http://localhost:8000/docs
+echo   Sign in with the admin account (see README, "First sign-in").
+echo.
+start "" "http://localhost:8000"
+"venv\Scripts\python.exe" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+goto :eof
+
+:error
+echo Setup failed. See the messages above.
 pause

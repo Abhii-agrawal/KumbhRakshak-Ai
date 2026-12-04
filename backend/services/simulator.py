@@ -25,19 +25,34 @@ logger = logging.getLogger("kumbhrakshak.simulator")
 PRUNE_EVERY_SECONDS = 600
 
 
+REVERSION = 0.05  # fraction of the gap to baseline closed each tick
+
+# Per-sector values captured on the first tick; the random walk is pulled back toward them
+# so long runs keep a realistic mix of safe and congested sectors instead of drifting to the caps.
+_baselines: dict[str, tuple[int, int, int, float]] = {}
+
+
+def _step(rng, current: float, baseline: float, noise: float) -> float:
+    return current + REVERSION * (baseline - current) + rng.uniform(-noise, noise)
+
+
 def simulate_tick(rng: random.Random | None = None) -> None:
     rng = rng or random
     with SessionLocal() as db:
         for sector in db.scalars(select(Sector)).all():
-            crowd = sector.current_crowd + rng.randint(-25, 38)
+            base = _baselines.setdefault(
+                sector.id,
+                (sector.current_crowd, sector.fever_cases, sector.dehydration_cases, sector.water_bod_mg_l),
+            )
+            crowd = round(_step(rng, sector.current_crowd, base[0], 35))
             crowd = max(100, min(int(sector.max_capacity * 1.15), crowd))
             apply_reading(
                 db,
                 sector,
                 current_crowd=crowd,
-                fever_cases=max(0, sector.fever_cases + rng.choice([-1, 0, 1, 2])),
-                dehydration_cases=max(0, sector.dehydration_cases + rng.choice([-2, -1, 0, 1, 3])),
-                water_bod_mg_l=max(1.4, min(4.8, sector.water_bod_mg_l + rng.uniform(-0.06, 0.08))),
+                fever_cases=max(0, round(_step(rng, sector.fever_cases, base[1], 1.5))),
+                dehydration_cases=max(0, round(_step(rng, sector.dehydration_cases, base[2], 2.0))),
+                water_bod_mg_l=max(1.4, min(4.8, _step(rng, sector.water_bod_mg_l, base[3], 0.07))),
                 source="simulator",
             )
         db.commit()

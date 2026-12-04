@@ -1,328 +1,170 @@
-# 🔱 KumbhRakshak AI — Integrated Disaster Mitigation, Public Health & Emergency Command Center
+# 🔱 KumbhRakshak AI: Crowd Safety, Public Health & Emergency Command Center
 
-[![Viksit Bharat 2047](https://img.shields.io/badge/Viksit_Bharat-2047-orange.svg?style=for-the-badge)](https://mybharat.gov.in/)
-[![Hack for Social Cause](https://img.shields.io/badge/VBYLD-Hack_for_Social_Cause-blue.svg?style=for-the-badge)](https://mybharat.gov.in/)
-[![Team ASTITVA](https://img.shields.io/badge/Team-ASTITVA-emerald.svg?style=for-the-badge)](#-team-composition--credentials)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+[![CI](https://github.com/Abhii-agrawal/KumbhRakshak-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Abhii-agrawal/KumbhRakshak-Ai/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Initiative**: Viksit Bharat Young Leaders Dialogue (VBYLD) — *Hack for Social Cause (HSC)*  
-> **Registration ID**: `HSC|UP|00330`  
-> **Theme**: `Disaster Mitigation, Kumbh mela & Health Service Delivery`  
-> **State / UT**: `Uttar Pradesh`  
-> **Target Venue**: Prayagraj Maha Kumbh Mela (Triveni Sangam)
+> **Initiative**: Viksit Bharat Young Leaders Dialogue (VBYLD), *Hack for Social Cause* · Registration `HSC|UP|00330`
+> **Theme**: Disaster Mitigation, Kumbh Mela & Health Service Delivery · **Venue**: Prayagraj Maha Kumbh (Triveni Sangam)
 
----
+KumbhRakshak AI is a command-center dashboard for the Maha Kumbh Mela. It shows live
+crowd density, fever and dehydration cases and Ganga water quality (BOD) for each
+sector of the Mela grounds. It flags sectors that are close to a crush, and it
+computes **green-corridor ambulance routes** that avoid congested sectors.
 
-## 👥 Team Composition & Credentials — TEAM ASTITVA
+## What it does
 
-| Name | Role | Institution | Key Specialization |
-| :--- | :--- | :--- | :--- |
-| **Abhishek Kumar Agrawal** | **Team Leader / Full-Stack & Systems Architect** | GLA University, Mathura | React 18, Leaflet GIS Engine, System Orchestration |
-| **Adarsh Singh** | **AI / Computer Vision & Anomaly Detection Engineer** | GLA University, Mathura | Optical Flow Inward Divergence, YOLOv8 Pose Estimation |
-| **Siddharth Singh** | **Backend Systems & Graph Algorithm Engineer** | GLA University, Mathura | FastAPI Async Daemon, Dijkstra Weighted Dynamic Routing |
+| Capability | How |
+| --- | --- |
+| **Live sector telemetry** | Every sector's latest reading is stored and shown on a Leaflet map with KPI cards. Alert levels: `RED_ALERT` (>85% full) → `PURPLE_BIO_ALERT` (>25 fever cases) → `AMBER_WARNING` (>65% full) → `GREEN_SAFE`. |
+| **Green-corridor dispatch** | Dijkstra over the sector road network. Roads touching a red sector cost +80 min and amber ones +12 min, so ambulances route around choke points. Every dispatch is logged. |
+| **Incidents** | Operators raise, acknowledge and resolve incidents per sector. |
+| **Lost & Found registry** | Missing-person reports are filed, searched and marked located or reunited. |
+| **Public-address console** | Emergency announcements in 6 Indian languages, read aloud by the browser's speech engine. |
+| **Operator accounts** | JWT sign-in with `viewer`, `operator` and `admin` roles. Viewers can read data but cannot dispatch or file reports. |
 
----
+### What is simulated
 
-## 📌 Executive Summary
+Field hardware is not connected yet. Until it is, these parts are stand-ins:
 
-The **Maha Kumbh Mela at Prayagraj** is the largest peaceful human gathering on Earth, attracting over **40 to 50 million pilgrims** on peak auspicious days (*Shahi Snan*). Managing such colossal density across temporary riverbanks and pontoon bridges presents critical life-safety challenges:
+- **Sector readings** come from a built-in simulator (`KR_SIMULATION_ENABLED=true`). Real sensors
+  can replace it by posting to `POST /api/sector-readings`, which goes through the same code path.
+  Then set `KR_SIMULATION_ENABLED=false`.
+- **CCTV feeds**, the **"simulate injury"** toggle, the **facility directory** and the
+  **Resources** tab are front-end demonstrations with fixed data. No video analysis runs.
+- The **thermal gate scanner** card shows "feed not connected" until a scanner integration exists.
 
-1. **Catastrophic Stampedes**: Rapid crowd surges at narrow pontoon bridges and ghat choke points (e.g., Sangam Nose and Pontoon Bridge 3).
-2. **The "Golden Hour" Ambulance Gridlock**: Traditional ambulances navigate static road maps; when a stampede or collapse occurs, vehicles get trapped in pedestrian walls for 45+ minutes.
-3. **The "Hole & Ring" Injury Phenomenon**: When a pilgrim faints or falls, surrounding devotees halt and form a tight circular barrier of onlookers around the void, blocking aid and creating dangerous secondary crush waves.
-4. **Epidemic Hazards**: High-density communal tent cities and massive river bathing risk sudden spikes in water pollution (elevated Biochemical Oxygen Demand - BOD) and rapid viral fever transmission.
-
-**KumbhRakshak AI** solves these systemic challenges through a unified, production-grade Command & Control Platform combining **Edge Computer Vision**, **GIS Geospatial Telemetry**, **Syndromic Health Surveillance**, and **Dijkstra-Powered Dynamic Green Corridor Dispatch**.
-
----
-
-## 🏛️ System Architecture
+## Architecture
 
 ```
-                                  KumbhRakshak AI Data Pipeline
-                                  
-  [ Entry Gate Thermal Cams ]     [ CCTV & Drone Feeds ]     [ River CPCB Sensors ]     [ Hospital ICU Telemetry ]
-               │                            │                            │                          │
-               └────────────────────────────┼────────────────────────────┴──────────────────────────┘
+ Field sensors ──POST /api/sector-readings──┐
+ (or built-in simulator, same code path)    │
                                             ▼
-                               [ FastAPI Telemetry Engine ]
-                              (Port 8000 • In-Memory Cache)
-                                            │
-               ┌────────────────────────────┴────────────────────────────┐
-               ▼                                                         ▼
-    GET /api/kumbh-live-telemetry                               POST /api/dispatch-ambulance
-    • 6 Sector Density & BOD                                    • NetworkX Graph Pathfinding
-    • 4-Tier Automated Triage                                   • Red Zone Resistance Multiplier
-    • Risk Classification                                       • Real-Time Bypass Route
-               │                                                         │
-               └────────────────────────────┬────────────────────────────┘
-                                            ▼
-                             [ React 18 + Leaflet GIS Client ]
-                                            │
-    ┌────────────────────────┬──────────────┴───────────────┬────────────────────────┐
-    ▼                        ▼                              ▼                        ▼
-[ Command Navbar ]   [ Interactive GIS Map ]       [ 6 Telemetry KPIs ]    [ 5 Emergency Modals ]
-• Mode Switcher      • Esri Satellite Imagery      • Critical Red Zones    • SOS Dijkstra Router
-• 6 Sectors Online   • 6 Sector Polygons           • Total Headcount       • Nearest Hospital Hub
-• Live Clock (IST)   • 18 Dynamic POI Pins         • Bio-Alert Flags       • Multilingual Bhashini
-• Commander Flyout   • Radial Anomaly Detection    • Ganga Water BOD       • Pilgrim Lost & Found
+┌──────────────────────── FastAPI (backend/) ─────────────────────────┐
+│ api/        auth · telemetry · dispatch · incidents · missing-persons│
+│ services/   risk rules · Dijkstra routing · ingestion · simulator    │
+│ models.py   SQLAlchemy 2 models  ──►  SQLite (default) / PostgreSQL   │
+│ migrations/ Alembic, run automatically at startup                     │
+│ main.py     security headers · request IDs · JSON logs · /health /ready│
+│             serves the built dashboard from frontend/dist            │
+└──────────────────────────────────────────────────────────────────────┘
+                                            ▲ same origin, Bearer JWT
+┌──────────────── React 18 + Vite + Tailwind + Leaflet (frontend/) ────┐
+│ LoginScreen → CommandCenter: GIS map · KPIs · SOS/dispatch · Lost &   │
+│ Found · announcements · health, analytics and resources tabs          │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
----
+## Quick start (local development)
 
-## 🚀 Key Innovations & Core Modules
-
-### 1. Dynamic Dijkstra Green Corridor Routing (`/api/dispatch-ambulance`)
-* **The Problem**: Conventional GPS uses physical distance; during a mela, the shortest road through Pontoon Bridge 3 is a gridlocked death trap.
-* **Our Solution**: Models the arterial road network as a **weighted NetworkX graph**.
-* **Dynamic Resistance Formula**:
-  $$\text{Weight}(u, v) = \text{Base Time} \times \left(1 + \frac{\text{Density}}{100}\right)^2 + \text{Penalty}_{\text{Red}}$$
-  When sector occupancy exceeds **85%** (`RED_ALERT`), the algorithm applies an exponential penalty, instantly forcing the ambulance through low-density perimeter corridors directly to the **Central Mela Hospital Hub (SEC_05)** in under 5 minutes.
-
-### 2. "Hole & Ring" Crowd Anomaly & Fall Detection (`/api/cctv-anomaly-analysis`)
-* When an injury or collapse occurs in a dense crowd:
-  - **Inward Optical Flow Convergence** ($\nabla \cdot \vec{v} < -0.84$): Detects crowd velocity vectors suddenly pointing inward toward a single centroid rather than normal unidirectional flow.
-  - **Spatial Ring Clustering (DBSCAN)**: Detects a dense perimeter ring ($>4.2\text{ persons/m}^2$) surrounding a cleared 2.2-meter void.
-  - **Recumbent Pose Classification**: Identifies a horizontal body pose on the ground plane ($\text{Width}/\text{Height} > 2.0$).
-* **Interactive Live Simulation**: Integrated directly into the CCTV surveillance viewer with a 1-click **"🚑 Auto-Dispatch Green Corridor"** trigger.
-
-### 3. Real-Time Ganga Water BOD & Public Health Surveillance
-* Monitors Biochemical Oxygen Demand (BOD mg/L) across all 6 bathing ghats against CPCB safe bathing thresholds ($<3.0\text{ mg/L}$).
-* Live thermal gate scanners continuously tally admissions and flag syndromic fever clusters ($>25\text{ cases}$) to preempt cholera or viral outbreaks.
-
-### 4. Multilingual Bhashini Public Address Audio Console
-* Built-in Web Speech API audio synthesizer broadcasting localized emergency alerts in **6 Indian languages**:
-  - **Hindi (हिंदी)**: *"कृपया ध्यान दें, आपातकालीन एम्बुलेंस मार्ग सक्रिय है। रास्ता खाली करें।"*
-  - **Bengali (বাংলা)**
-  - **Telugu (తెలుగు)**
-  - **Marathi (मराठी)**
-  - **Gujarati (ગુજરાતી)**
-  - **English**
-
----
-
-## 📍 Scenario Walkthrough: "Mauni Amavasya at Triveni Sangam"
-
-> **Context**: 11:30 AM on the peak bathing day. Sector 1 (Sangam Nose) hits **92% capacity**. Pontoon Bridge 3 (Sector 2) is choked at **88%**. A diabetic pilgrim collapses near the riverbank.
-
-```
-[ Pilgrim Collapses at Sangam Nose (SEC_01) ]
-                     │
-                     ▼
-  CCTV Optical Flow flags "Radial Circle Anomaly" (34 onlookers forming ring)
-                     │
-                     ▼
-  Incident Commander clicks [SOS / INCIDENT]
-                     │
-                     ▼
-  FastAPI Dijkstra Pathfinding calculates in 12ms:
-  • Bypasses choked Sector 2 (Pontoon Bridge 3)
-  • Routes via clear Sector 4 / Arterial Bypass
-                     │
-                     ▼
-  1. Emerald Green Corridor line lights up on GIS Map (ETA: 4.9 min).
-  2. Commander triggers [AI ANNOUNCEMENT] in Hindi to clear the cordons.
-  3. Patient reaches Central Trauma Hospital in under 5 minutes.
-```
-
----
-
-## 🎮 Button-by-Button Command Center Walkthrough
-
-| UI Section | Button / Feature | What It Does & Triggers |
-| :--- | :--- | :--- |
-| **Top Navbar** | **🔱 Trident Logo** | Re-centers dashboard state to main Triveni Sangam node. |
-| | **"6 Sectors Online" Pill** | Live status flyout summarizing sector health, 12ms ping, and IoT uptime. |
-| | **Navigation Tabs** | Seamlessly switches between `Live Map`, `Health & Alerts`, `Analytics`, and `Resources`. |
-| | **Sun/Moon Toggle** | Switches between Dark Mode (mission control room) and Light Mode. |
-| **GIS Map** | **Search Bar (Top-Left)** | Type any sector/camp name; map flies with 15x zoom directly to the coordinate. |
-| | **Toolbar: Style Switcher** | Cycles between **Satellite Photography** (Esri ArcGIS), **Dark Matter** (Carto), and **Street Map**. |
-| | **Toolbar: Crosshair** | 1-click smooth camera re-center back to Triveni Sangam dome. |
-| | **Top-Right Layer Toggles** | Dynamically toggles Crowd Density, Bio-Alerts, Medical Hubs, Water Points, Shelters, and CCTV. |
-| | **Sector Polygons (SEC 1-6)** | Displays headcount vs. capacity, fever cases, water BOD, and direct **"Dispatch Emergency"** button. |
-| | **CCTV Pins (📹)** | Opens live 1080P video feed with **"🚨 Simulate Injury / Circle"** toggle and auto-dispatch. |
-| **Row 1 KPIs** | **Critical Red Zones** | Counts sectors over 85% capacity; click **"View Details →"** to inspect bottleneck risks. |
-| | **Total Pilgrim Count** | Live aggregate headcount across the entire venue with capacity utilization bar. |
-| | **Active Bio-Alerts** | Sum of syndromic fever flags with automated triage thresholds. |
-| | **Ganga Water BOD** | Real-time Biochemical Oxygen Demand (mg/L) with animated safety wave. |
-| | **Thermal Gate Screened** | Live ticking counter of pilgrims scanned at entry gates with mini chart. |
-| | **Dehydration Cases** | Tracks pilgrims receiving ORS treatment across 18 active hydration booths. |
-| **Row 2 Actions** | **🚨 SOS / Incident** | Opens Dijkstra pathfinder; generates green corridor route and highlights it on the map. |
-| | **🏥 Nearest Facility** | Directory of hospital trauma hubs, ICU bed capacity, oxygen supplies, and 108/112 speed-dial. |
-| | **🛣️ Safe Routes** | Computes evacuation trajectories guiding pilgrims away from bottlenecks to open holding grounds. |
-| | **📢 AI Announcement** | Multilingual Bhashini audio broadcast console speaking in 6 Indian languages. |
-| | **🔍 Missing Person Help** | Pilgrim Lost & Found registry with photo upload, RFID search, and volunteer alerts. |
-
----
-
-## 🌐 Live API Endpoints Reference
-
-### 1. System Health Ping
-```http
-GET /health
-```
-```json
-{
-  "status": "HEALTHY",
-  "system": "KumbhRakshak AI",
-  "venue": "Prayagraj Kumbh Mela",
-  "timestamp": "2026-10-27T16:51:51.615253"
-}
-```
-
-### 2. Live Sector Telemetry Stream
-```http
-GET /api/kumbh-live-telemetry
-```
-```json
-{
-  "summary": {
-    "total_crowd": 19761,
-    "total_capacity": 29700,
-    "overall_occupancy_pct": 66.54,
-    "active_red_alerts": 4,
-    "avg_water_bod_mg_l": 3.9,
-    "water_safety_index": "POLLUTED_MONITOR"
-  },
-  "sectors": [
-    {
-      "sector_id": "SEC_01",
-      "sector_name": "Sangam Nose (Main Bathing Ghat)",
-      "current_crowd": 4600,
-      "max_capacity": 5000,
-      "occupancy_pct": 92.0,
-      "risk_status": "RED_ALERT",
-      "fever_cases": 84,
-      "water_bod_mg_l": 4.1
-    }
-  ]
-}
-```
-
-### 3. Dijkstra Dynamic Ambulance Dispatch
-```http
-POST /api/dispatch-ambulance
-Content-Type: application/json
-
-{
-  "incident_sector_id": "SEC_01"
-}
-```
-```json
-{
-  "status": "DISPATCHED",
-  "incident_sector": "SEC_01",
-  "incident_sector_name": "Sangam Nose (Main Bathing Ghat)",
-  "destination": "SEC_05",
-  "destination_name": "Central Mela Hospital Hub",
-  "green_corridor_path": ["SEC_01", "SEC_05"],
-  "green_corridor_sector_names": ["Sangam Nose", "Central Mela Hospital Hub"],
-  "estimated_eta_minutes": 4.9,
-  "bypassed_red_zones": ["SEC_02", "SEC_04"],
-  "path_hops": 1,
-  "corridor_cleared": true
-}
-```
-
-### 4. Computer Vision Anomaly Analysis
-```http
-GET /api/cctv-anomaly-analysis?camera_id=CAM-01
-```
-```json
-{
-  "camera_id": "CAM-01",
-  "anomaly_detected": true,
-  "anomaly_type": "RADIAL_RING_CLUSTERING_COLLAPSE",
-  "description": "Sudden inward crowd convergence & void ring formation detected around recumbent subject.",
-  "metrics": {
-    "optical_flow_inward_divergence": -0.84,
-    "ring_radius_meters": 3.8,
-    "void_diameter_meters": 2.2,
-    "recumbent_subject_detected": true,
-    "pose_aspect_ratio": 2.7,
-    "standing_onlookers_count": 34,
-    "anomaly_confidence": 0.94
-  },
-  "alert_level": "CRITICAL_INJURY_SOS",
-  "recommended_action": "DISPATCH_QRT_MEDIC_AND_GREEN_CORRIDOR",
-  "suggested_incident_sector": "SEC_02"
-}
-```
-
----
-
-## 🛠️ Installation & Local Setup
-
-### 1. Prerequisites
-- **Python**: 3.10 or 3.11 installed
-- **Node.js**: 18+ and npm installed
-
-### 2. Quick Launch (Windows 1-Click)
-Simply run the included desktop launcher:
-```bat
-start_kumbhrakshak.bat
-```
-*(Automatically starts the FastAPI backend, mounts the compiled GIS dashboard, and opens your browser to `http://localhost:8000`)*.
-
-### 3. Manual Step-by-Step Setup
+Requirements: **Python 3.11+** and **Node 20+**.
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/Abhii-agrawal/KumbhRakshak-Ai.git
-cd KumbhRakshak-Ai
-
-# 2. Setup Python environment & dependencies
+# Backend
 python -m venv venv
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
-
-pip install -r requirements.txt
-
-# 3. Start the FastAPI microservice
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+venv\Scripts\activate            # Windows  (Linux/macOS: source venv/bin/activate)
+pip install -r requirements-dev.txt
+uvicorn backend.main:app --reload --port 8000
 ```
 
-In a separate terminal (for frontend development):
 ```bash
+# Frontend (second terminal) - hot reload on http://localhost:5173, API proxied to :8000
 cd frontend
 npm install
 npm run dev
 ```
 
-* **Mission Control**: [http://localhost:8000](http://localhost:8000)
-* **Interactive Swagger API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
+On Windows, `start_kumbhrakshak.bat` sets everything up and serves the built dashboard at
+http://localhost:8000.
 
----
+### First sign-in
 
-## ☁️ Cloud & Vercel Deployment
+When the database has no users, the server creates an admin account:
 
-### Deploy to Vercel (1-Click):
-1. Connect this GitHub repository on [Vercel.com](https://vercel.com/new).
-2. Vercel automatically detects [`vercel.json`](vercel.json), builds the React client from `frontend/`, and deploys the FastAPI serverless function from `api/index.py`.
-3. Click **Deploy** to generate your live public link (`https://kumbhrakshak-ai.vercel.app`).
+- username: `KR_ADMIN_USERNAME` (default `admin`)
+- password: `KR_ADMIN_PASSWORD`. In **development only**, if this is unset, the password is
+  `kumbh-dev-admin` and a warning is logged.
 
-### Deploy via Docker:
+Create more accounts with `POST /api/users` (admin only), e.g. from the Swagger UI at `/docs`.
+
+## Configuration
+
+All settings are environment variables with the `KR_` prefix (or a `.env` file). See
+[`.env.example`](.env.example).
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `KR_ENVIRONMENT` | `development` | `production` enforces a strong secret, hides `/docs`, sends HSTS |
+| `KR_DATABASE_URL` | `sqlite:///data/kumbhrakshak.db` | e.g. `postgresql+psycopg://user:pass@host/db` |
+| `KR_JWT_SECRET` | dev placeholder | **Required in production**, ≥32 chars |
+| `KR_ADMIN_USERNAME` / `KR_ADMIN_PASSWORD` | `admin` / – | First admin, created only if no users exist |
+| `KR_ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | One shift |
+| `KR_CORS_ORIGINS` | empty | Only needed if the dashboard is hosted on another origin |
+| `KR_SIMULATION_ENABLED` | `true` | Turn off when real sensors are connected |
+| `KR_READING_RETENTION_HOURS` | `24` | Older readings are pruned |
+| `KR_LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Per client IP |
+| `KR_LOG_JSON` | `false` | `true` in the Docker image |
+
+## Deployment
+
+The app ships as **one Docker image**: the React build is served by FastAPI.
+
 ```bash
-docker build -t kumbhrakshak-ai .
-docker run -p 8000:8000 kumbhrakshak-ai
+cp .env.example .env      # set KR_JWT_SECRET and KR_ADMIN_PASSWORD
+docker compose up --build -d
+# → http://localhost:8000
 ```
 
----
+- **Data** lives on the `app-data` volume (`/app/data`). Back it up, or use PostgreSQL:
+  `docker compose --profile postgres up` (see the comments in `docker-compose.yml`).
+- **Health checks**: `/health` (process up) and `/ready` (database reachable).
+- **Render**: `render.yaml` deploys the Dockerfile with a persistent disk and a generated
+  `KR_JWT_SECRET`. Set `KR_ADMIN_PASSWORD` in the dashboard. Persistent disks need a paid plan.
+- Put the container behind **HTTPS** (a reverse proxy or the platform's TLS).
+- Run **one instance** with one worker. The simulator and the login rate limiter live in the
+  process, so scaling out needs real sensors (simulator off) and a shared rate limiter at the proxy.
 
-## 🎯 Alignment with UN Sustainable Development Goals (SDGs)
+## API overview
 
-* **SDG 3: Good Health & Well-Being**: Prevents stampede crush fatalities, cuts emergency ambulance response time from 45+ minutes to <5 minutes, and monitors river waterborne pathogen risks.
-* **SDG 9: Industry, Innovation & Infrastructure**: Introduces edge computer vision, graph-theoretic routing, and GIS real-time spatial computing to mass pilgrim management.
-* **SDG 11: Sustainable Cities & Human Settlements**: Creates resilient, adaptive disaster mitigation infrastructure for temporary mega-cities.
+Interactive docs at `/docs` (development). Every route except login and the health checks
+needs `Authorization: Bearer <token>`.
 
----
+| Method & path | Role | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/login` | – | `{username, password}` → access token |
+| `GET /api/auth/me` | viewer | Current user |
+| `GET/POST /api/users` | admin | List / create operator accounts |
+| `GET /api/kumbh-live-telemetry` | viewer | All sectors + venue summary |
+| `GET /api/sectors/{id}/readings?minutes=60` | viewer | Sector history |
+| `POST /api/sector-readings` | operator | Ingest sensor readings (batch of up to 500) |
+| `POST /api/dispatch-ambulance` | operator | `{incident_sector_id, incident_id?}` → green corridor |
+| `GET /api/dispatches` | viewer | Dispatch log |
+| `GET/POST /api/incidents`, `PATCH /api/incidents/{id}` | viewer / operator | Incident tracking |
+| `GET/POST /api/missing-persons`, `PATCH /api/missing-persons/{id}` | viewer / operator | Lost & Found |
+| `GET /health`, `GET /ready` | – | Liveness / readiness |
 
-## 📜 License
+## Development
 
-This project is open-source and licensed under the [MIT License](LICENSE).
+```bash
+pytest                       # backend tests
+ruff check backend tests     # lint (ruff format to auto-format)
+cd frontend && npm test && npm run lint && npm run build
+```
 
----
+Schema changes: edit `backend/models.py`, then generate a migration:
 
-*Proudly developed by **TEAM ASTITVA** (Abhishek Kumar Agrawal, Adarsh Singh, Siddharth Singh — GLA University, Mathura) for the **Viksit Bharat Young Leaders Dialogue (VBYLD)**.*
+```bash
+python -c "from alembic import command; from backend.migrate import alembic_config; command.revision(alembic_config(), message='describe change', autogenerate=True)"
+```
+
+CI (`.github/workflows/ci.yml`) runs the backend and frontend checks, builds the Docker image
+and smoke-tests it.
+
+## Team ASTITVA (GLA University, Mathura)
+
+| Name | Role |
+| :--- | :--- |
+| **Abhishek Kumar Agrawal** | Team Leader / Full-Stack & Systems Architect |
+| **Adarsh Singh** | AI / Computer Vision Engineer |
+| **Siddharth Singh** | Backend Systems & Graph Algorithms |
+
+Licensed under the [MIT License](LICENSE).
