@@ -386,7 +386,7 @@ export const GISMap = ({
   const sectorData = useMemo(() => {
     return Object.values(SECTOR_POLYGONS).map((poly) => {
       const match = sectors.find((s) => s.sector_id === poly.id);
-      const density = match ? match.occupancy_pct : poly.defaultDensity;
+      const density = match ? match.occupancy_pct : 0;
       let color = '#10B981';
       let fillColor = 'rgba(16, 185, 129, 0.40)';
 
@@ -403,10 +403,11 @@ export const GISMap = ({
         density,
         color,
         fillColor,
-        current_crowd: match?.current_crowd || 4200,
-        max_capacity: match?.max_capacity || 5000,
-        fever_cases: match?.fever_cases || 14,
-        water_bod: match?.water_bod_mg_l || 2.8,
+        hasData: Boolean(match),
+        current_crowd: match?.current_crowd ?? 0,
+        max_capacity: match?.max_capacity ?? 0,
+        fever_cases: match?.fever_cases ?? 0,
+        water_bod: match?.water_bod_mg_l ?? 0,
         risk_status: match?.risk_status || (density > 85 ? 'RED_ALERT' : density > 65 ? 'AMBER_WARNING' : 'GREEN_SAFE'),
       };
     });

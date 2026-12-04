@@ -7,10 +7,20 @@ import {
   Radio, 
   MapPin, 
   ShieldCheck, 
-  Sparkles 
+  Sparkles,
+  LogOut
 } from 'lucide-react';
 
-export const CommandNavbar = ({ activeTab, onTabChange, redAlertCount = 0 }) => {
+const initials = (name) =>
+  (name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
+export const CommandNavbar = ({ activeTab, onTabChange, redAlertCount = 0, user, onLogout }) => {
+  const displayName = user?.full_name || user?.username || 'Operator';
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString('en-US', { hour12: true }));
   const [themeDark, setThemeDark] = useState(true);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -223,34 +233,34 @@ export const CommandNavbar = ({ activeTab, onTabChange, redAlertCount = 0 }) => 
           <button
             onClick={() => setAvatarOpen(!avatarOpen)}
             className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 border border-slate-600 text-white font-bold text-xs shadow-md transition-all active:scale-95"
-            title="Commander Profile"
+            title="Signed-in operator"
           >
-            A
+            {initials(displayName)}
           </button>
 
           {avatarOpen && (
             <div className="absolute top-full right-0 mt-2 w-64 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 z-50 text-xs text-slate-300 animate-in fade-in zoom-in-95 space-y-3">
               <div className="flex items-center space-x-3 border-b border-slate-800 pb-2.5">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-sm">
-                  AV
+                  {initials(displayName)}
                 </div>
                 <div>
-                  <div className="font-bold text-white text-sm leading-tight">Anand Verma, IPS</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">Incident Commander</div>
+                  <div className="font-bold text-white text-sm leading-tight">{displayName}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    @{user?.username} · <span className="capitalize">{user?.role}</span>
+                  </div>
                 </div>
-              </div>
-
-              <div className="space-y-1 text-[11px] text-slate-300">
-                <div><strong>Station:</strong> Prayagraj ICCC Hub</div>
-                <div><strong>Badge ID:</strong> UP-KM-2025-CMD-01</div>
-                <div><strong>Duty Status:</strong> <span className="text-emerald-400 font-bold">On Active Watch</span></div>
               </div>
 
               <button
-                onClick={() => setAvatarOpen(false)}
-                className="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-colors"
+                onClick={() => {
+                  setAvatarOpen(false);
+                  onLogout?.();
+                }}
+                className="w-full py-1.5 bg-slate-800 hover:bg-red-900/60 text-slate-200 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5"
               >
-                Close Profile
+                <LogOut className="w-3.5 h-3.5" />
+                Sign out
               </button>
             </div>
           )}

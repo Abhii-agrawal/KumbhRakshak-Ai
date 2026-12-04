@@ -1,13 +1,13 @@
 
-import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
+
+/** @type {import('tailwindcss').Config} */
 
 export default {
 	darkMode: ["class"],
 	content: [
 		"./index.html",
 		"./src/**/*.{js,ts,jsx,tsx}",
-		"./pages/**/*.{js,ts,jsx,tsx}",
-		"./components/**/*.{js,ts,jsx,tsx}",
 	],
 	prefix: "",
 	theme: {
@@ -124,5 +124,5 @@ export default {
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
-} satisfies Config;
+	plugins: [animate],
+};

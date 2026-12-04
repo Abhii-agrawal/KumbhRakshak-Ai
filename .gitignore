@@ -27,3 +27,11 @@ yarn-error.log*
 dumped_dom*.html
 screenshot*.png
 *.log
+
+# Build output & local data
+frontend/dist/
+data/
+*.db
+*.db-shm
+*.db-wal
+.ruff_cache/

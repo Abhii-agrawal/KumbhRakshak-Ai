@@ -11,13 +11,14 @@ import {
   CheckCircle2
 } from 'lucide-react';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+import { api } from '../lib/api';
 
 export const SOSModal = ({ 
   isOpen, 
   onClose, 
   sectors = [], 
   onRouteCalculated,
+  canDispatch = false,
   defaultOriginSector = 'SEC_01'
 }) => {
   const [selectedOrigin, setSelectedOrigin] = useState(defaultOriginSector);
@@ -37,16 +38,7 @@ export const SOSModal = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/dispatch-ambulance`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incident_sector_id: selectedOrigin }),
-      });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.detail || 'Dispatch route computation failed');
-      }
-      const data = await res.json();
+      const data = await api.dispatchAmbulance(selectedOrigin);
       setRouteResult(data);
       if (onRouteCalculated) onRouteCalculated(data);
     } catch (err) {
@@ -92,7 +84,7 @@ export const SOSModal = ({
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {sectors
-              .filter((s) => s.sector_id !== 'SEC_05')
+              .filter((s) => !s.is_hospital)
               .map((sec) => (
                 <button
                   key={sec.sector_id}
@@ -110,7 +102,7 @@ export const SOSModal = ({
                     {sec.sector_name}
                   </div>
                   <div className="text-[10px] text-slate-400 mt-1">
-                    Density: <span className="font-mono font-bold text-slate-200">{sec.occupancy_pct || 75}%</span>
+                    Density: <span className="font-mono font-bold text-slate-200">{sec.occupancy_pct}%</span>
                   </div>
                 </button>
               ))}
@@ -121,7 +113,8 @@ export const SOSModal = ({
         <div>
           <button
             onClick={handleDispatch}
-            disabled={loading}
+            disabled={loading || !canDispatch}
+            title={canDispatch ? undefined : 'Your role can view routes but not dispatch'}
             className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-red-600/30 flex items-center justify-center space-x-2 transition-all active:scale-[0.99] disabled:opacity-50"
           >
             {loading ? (
@@ -137,6 +130,12 @@ export const SOSModal = ({
             )}
           </button>
         </div>
+
+        {!canDispatch && (
+          <p className="text-[11px] text-amber-300">
+            You are signed in with view-only access. Ask an operator to dispatch.
+          </p>
+        )}
 
         {error && (
           <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/50 text-red-300 text-xs flex items-center space-x-2">

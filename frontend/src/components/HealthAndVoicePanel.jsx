@@ -20,9 +20,10 @@ export const HealthAndVoicePanel = ({ telemetrySummary = {}, sectors = [] }) => 
   const [speechSupported, setSpeechSupported] = useState(true);
 
   // Derived metrics from telemetry or props
-  const feverTotal = telemetrySummary.total_fever_flags ?? (sectors.reduce((acc, s) => acc + (s.fever_cases || 0), 0) || 104);
-  const avgBOD = telemetrySummary.avg_water_bod_mg_l ?? (sectors.length ? (sectors.reduce((acc, s) => acc + (s.water_bod_mg_l || 0), 0) / sectors.length).toFixed(2) : 2.31);
-  const dehydrationTotal = telemetrySummary.total_dehydration_cases ?? (sectors.reduce((acc, s) => acc + (s.dehydration_cases || 0), 0) || 154);
+  const sum = (key) => sectors.reduce((acc, s) => acc + (s[key] ?? 0), 0);
+  const feverTotal = telemetrySummary.total_fever_flags ?? sum('fever_cases');
+  const avgBOD = telemetrySummary.avg_water_bod_mg_l ?? (sectors.length ? (sum('water_bod_mg_l') / sectors.length).toFixed(2) : 0);
+  const dehydrationTotal = telemetrySummary.total_dehydration_cases ?? sum('dehydration_cases');
 
   // Check speech synthesis support on mount
   useEffect(() => {

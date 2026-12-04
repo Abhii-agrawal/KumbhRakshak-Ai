@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { CommandNavbar } from './components/CommandNavbar';
 import { GISMap } from './components/GISMap';
 import { KPIDashboard } from './components/KPIDashboard';
@@ -12,13 +13,51 @@ import { MissingPersonModal } from './components/MissingPersonModal';
 import { HealthAlertsView } from './components/HealthAlertsView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ResourcesView } from './components/ResourcesView';
+import { LoginScreen } from './components/LoginScreen';
+import { api, canOperate, clearSession, loadSession, onUnauthorized } from './lib/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const POLL_INTERVAL_MS = 3000;
+const STALE_AFTER_MS = 15000;
 
 export const App = () => {
+  const [session, setSession] = useState(() => loadSession());
+  const [sessionNotice, setSessionNotice] = useState(null);
+
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        setSession(null);
+        setSessionNotice('Your session has expired. Please sign in again.');
+      }),
+    []
+  );
+
+  const handleLogout = useCallback(() => {
+    clearSession();
+    setSessionNotice(null);
+    setSession(null);
+  }, []);
+
+  if (!session) {
+    return (
+      <LoginScreen
+        notice={sessionNotice}
+        onLoggedIn={(s) => {
+          setSessionNotice(null);
+          setSession(s);
+        }}
+      />
+    );
+  }
+  return <CommandCenter user={session.user} onLogout={handleLogout} />;
+};
+
+const CommandCenter = ({ user, onLogout }) => {
   const [telemetry, setTelemetry] = useState(null);
+  const [telemetryError, setTelemetryError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [now, setNow] = useState(Date.now());
   const [activeTab, setActiveTab] = useState('live-map');
-  const [thermalCount, setThermalCount] = useState(148566);
   const [activeCorridorRoute, setActiveCorridorRoute] = useState(null);
 
   // Modals
@@ -31,35 +70,45 @@ export const App = () => {
   const [facilityModalOpen, setFacilityModalOpen] = useState(false);
   const [missingModalOpen, setMissingModalOpen] = useState(false);
 
-  // Poll live telemetry from /api/kumbh-live-telemetry every 3 seconds
-  const fetchTelemetry = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/kumbh-live-telemetry`);
-      if (res.ok) {
-        const data = await res.json();
+  // Poll live telemetry; never show numbers that did not come from the server.
+  useEffect(() => {
+    let cancelled = false;
+    let controller = null;
+    let timer = null;
+
+    const poll = async () => {
+      controller = new AbortController();
+      try {
+        const data = await api.telemetry(controller.signal);
+        if (cancelled) return;
         setTelemetry(data);
+        setTelemetryError(null);
+        setLastUpdated(Date.now());
+      } catch (err) {
+        if (cancelled || err?.name === 'AbortError') return;
+        setTelemetryError(err.message);
       }
-    } catch (err) {
-      console.warn('Telemetry poll notice:', err);
-    }
-  };
+      if (!cancelled) timer = setTimeout(poll, POLL_INTERVAL_MS);
+    };
+    poll();
 
-  useEffect(() => {
-    fetchTelemetry();
-    const interval = setInterval(fetchTelemetry, 3000);
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller?.abort();
+    };
   }, []);
 
-  // Tick the thermal gate screened counter continuously
   useEffect(() => {
-    const timer = setInterval(() => {
-      setThermalCount((prev) => prev + Math.floor(Math.random() * 6) + 2);
-    }, 1500);
-    return () => clearInterval(timer);
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
   }, []);
+
 
   const sectors = telemetry?.sectors || [];
   const summary = telemetry?.summary || {};
+  const isStale = lastUpdated !== null && now - lastUpdated > STALE_AFTER_MS;
+  const operator = canOperate(user);
 
   const handleOpenSOS = (sectorId = 'SEC_01') => {
     setSosDefaultSector(sectorId);
@@ -79,14 +128,43 @@ export const App = () => {
       <CommandNavbar 
         activeTab={activeTab} 
         onTabChange={(tabId) => setActiveTab(tabId)} 
-        redAlertCount={summary.active_red_alerts || 4} 
+        redAlertCount={summary.active_red_alerts ?? 0}
+        user={user}
+        onLogout={onLogout}
       />
+
+      {(telemetryError || isStale) && telemetry && (
+        <div role="alert" className="mx-3 sm:mx-4 mt-3 p-2.5 rounded-xl bg-red-950/70 border border-red-500/50 text-red-200 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          <span>
+            Live telemetry interrupted{telemetryError ? `: ${telemetryError}` : ''}. Figures below are from{' '}
+            {new Date(lastUpdated).toLocaleTimeString()} and may be out of date.
+          </span>
+        </div>
+      )}
 
       {/* ------------------------------------------------------------- */}
       {/* 2. Main Dynamic Content Switcher                              */}
       {/* ------------------------------------------------------------- */}
       <main className="flex-1 w-full flex flex-col p-3 sm:p-4 space-y-3.5 max-w-[1920px] mx-auto">
-        {activeTab === 'live-map' && (
+        {!telemetry && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 py-32 text-sm text-slate-400">
+            {telemetryError ? (
+              <>
+                <AlertTriangle className="w-6 h-6 text-red-400" />
+                <span className="text-red-300">{telemetryError}</span>
+                <span className="text-xs">Retrying every {POLL_INTERVAL_MS / 1000} seconds...</span>
+              </>
+            ) : (
+              <>
+                <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+                <span>Connecting to live telemetry...</span>
+              </>
+            )}
+          </div>
+        )}
+
+        {telemetry && activeTab === 'live-map' && (
           <>
             {/* Leaflet Satellite Map with all overlays */}
             <div className="w-full flex-1 min-h-[580px] lg:min-h-[620px]">
@@ -107,7 +185,6 @@ export const App = () => {
               <KPIDashboard
                 summary={summary}
                 sectors={sectors}
-                thermalCount={thermalCount}
                 onViewRedZoneDetails={() => setRedZonesModalOpen(true)}
               />
 
@@ -124,17 +201,17 @@ export const App = () => {
         )}
 
         {/* Health & Alerts Tab View */}
-        {activeTab === 'health-alerts' && (
+        {telemetry && activeTab === 'health-alerts' && (
           <HealthAlertsView summary={summary} sectors={sectors} />
         )}
 
         {/* Analytics Tab View */}
-        {activeTab === 'analytics' && (
+        {telemetry && activeTab === 'analytics' && (
           <AnalyticsView summary={summary} sectors={sectors} />
         )}
 
         {/* Resources Tab View */}
-        {activeTab === 'resources' && (
+        {telemetry && activeTab === 'resources' && (
           <ResourcesView />
         )}
       </main>
@@ -146,6 +223,7 @@ export const App = () => {
         isOpen={sosModalOpen}
         onClose={() => setSosModalOpen(false)}
         sectors={sectors}
+        canDispatch={operator}
         defaultOriginSector={sosDefaultSector}
         onRouteCalculated={(route) => setActiveCorridorRoute(route)}
       />
@@ -179,6 +257,8 @@ export const App = () => {
 
       <MissingPersonModal
         isOpen={missingModalOpen}
+        sectors={sectors}
+        canEdit={operator}
         onClose={() => setMissingModalOpen(false)}
       />
     </div>

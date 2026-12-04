@@ -15,15 +15,16 @@ export const KPIDashboard = ({
   summary = {}, 
   sectors = [], 
   onViewRedZoneDetails,
-  thermalCount = 148566 
 }) => {
-  const totalCrowd = summary.total_crowd ?? (sectors.reduce((acc, s) => acc + (s.current_crowd || 0), 0) || 19761);
-  const totalCapacity = summary.total_capacity ?? (sectors.reduce((acc, s) => acc + (s.max_capacity || 0), 0) || 29700);
-  const overallOccupancy = summary.overall_occupancy_pct ?? ((totalCrowd / totalCapacity) * 100).toFixed(2);
-  const redAlertsCount = summary.active_red_alerts ?? (sectors.filter((s) => s.risk_status === 'RED_ALERT' || (s.occupancy_pct || 0) > 85).length || 4);
-  const totalFever = summary.total_fever_flags ?? (sectors.reduce((acc, s) => acc + (s.fever_cases || 0), 0) || 464);
-  const avgBOD = summary.avg_water_bod_mg_l ?? (sectors.length ? (sectors.reduce((acc, s) => acc + (s.water_bod_mg_l || 0), 0) / sectors.length).toFixed(1) : 3.9);
-  const dehydrationTotal = summary.total_dehydration_cases ?? (sectors.reduce((acc, s) => acc + (s.dehydration_cases || 0), 0) || 253);
+  const sum = (key) => sectors.reduce((acc, s) => acc + (s[key] ?? 0), 0);
+  const totalCrowd = summary.total_crowd ?? sum('current_crowd');
+  const totalCapacity = summary.total_capacity ?? sum('max_capacity');
+  const overallOccupancy =
+    summary.overall_occupancy_pct ?? (totalCapacity ? ((totalCrowd / totalCapacity) * 100).toFixed(2) : 0);
+  const redAlertsCount = summary.active_red_alerts ?? sectors.filter((s) => s.risk_status === 'RED_ALERT').length;
+  const totalFever = summary.total_fever_flags ?? sum('fever_cases');
+  const avgBOD = summary.avg_water_bod_mg_l ?? (sectors.length ? (sum('water_bod_mg_l') / sectors.length).toFixed(1) : 0);
+  const dehydrationTotal = summary.total_dehydration_cases ?? sum('dehydration_cases');
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5 w-full">
@@ -172,15 +173,15 @@ export const KPIDashboard = ({
           </div>
 
           <div className="mt-2.5 flex items-baseline space-x-1">
-            <span className="text-xl sm:text-2xl font-black font-mono text-white tracking-tight">
-              {thermalCount.toLocaleString()}
+            <span className="text-xl sm:text-2xl font-black font-mono text-slate-500 tracking-tight">
+              —
             </span>
           </div>
         </div>
 
         <div className="mt-2 flex items-end justify-between">
           <span className="text-[10px] text-slate-400">
-            6 Entry Gate Scanners Active
+            Scanner feed not connected
           </span>
           {/* Mini vertical bar chart */}
           <div className="flex items-end space-x-1 h-6 flex-shrink-0">
