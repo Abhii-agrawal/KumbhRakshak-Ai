@@ -1,0 +1,3 @@
+from . import auth, dispatch, incidents, missing_persons, telemetry
+
+routers = [auth.router, telemetry.router, dispatch.router, incidents.router, missing_persons.router]
